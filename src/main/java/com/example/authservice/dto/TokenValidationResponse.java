@@ -16,4 +16,3 @@ public class TokenValidationResponse {
     private String role;
     private String message;
 }
-

@@ -12,13 +12,13 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 @Component
 public class SecurityUtil {
-    
+
     private static JwtUtil jwtUtil;
-    
+
     public SecurityUtil(JwtUtil jwtUtil) {
         SecurityUtil.jwtUtil = jwtUtil;
     }
-    
+
     /**
      * Get the currently authenticated user
      */
@@ -29,7 +29,7 @@ public class SecurityUtil {
         }
         return null;
     }
-    
+
     /**
      * Get the currently authenticated user's ID from token
      */
@@ -39,7 +39,7 @@ public class SecurityUtil {
         if (user != null) {
             return user.getId();
         }
-        
+
         // If not available, extract from JWT token in request
         try {
             ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
@@ -54,10 +54,10 @@ public class SecurityUtil {
         } catch (Exception e) {
             // Ignore if token extraction fails
         }
-        
+
         return null;
     }
-    
+
     /**
      * Get the currently authenticated user's username
      */
@@ -66,7 +66,7 @@ public class SecurityUtil {
         if (user != null) {
             return user.getUsername();
         }
-        
+
         // Extract from token if UserDetails not available
         try {
             ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
@@ -81,10 +81,10 @@ public class SecurityUtil {
         } catch (Exception e) {
             // Ignore if token extraction fails
         }
-        
+
         return null;
     }
-    
+
     /**
      * Get the currently authenticated user's role from token
      */
@@ -93,7 +93,7 @@ public class SecurityUtil {
         if (user != null) {
             return user.getRole();
         }
-        
+
         // Extract from token if UserDetails not available
         try {
             ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
@@ -109,10 +109,10 @@ public class SecurityUtil {
         } catch (Exception e) {
             // Ignore if token extraction fails
         }
-        
+
         return null;
     }
-    
+
     /**
      * Check if the current user has ADMIN role
      */
@@ -120,7 +120,7 @@ public class SecurityUtil {
         Role role = getCurrentUserRole();
         return role == Role.ADMIN;
     }
-    
+
     /**
      * Check if the current user has a specific role
      */
@@ -128,7 +128,7 @@ public class SecurityUtil {
         Role currentRole = getCurrentUserRole();
         return currentRole == role;
     }
-    
+
     /**
      * Check if the current user is accessing their own resource
      */
@@ -140,4 +140,3 @@ public class SecurityUtil {
         return currentUserId != null && currentUserId.equals(resourceUserId);
     }
 }
-

@@ -16,4 +16,3 @@ public class TokenResponse {
     private String tokenType = "Bearer";
     private Long expiresIn;
 }
-
