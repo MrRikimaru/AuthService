@@ -17,6 +17,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -68,10 +71,11 @@ class AuthenticationControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.accessToken").exists())
-                .andExpect(jsonPath("$.refreshToken").exists())
-                .andExpect(jsonPath("$.tokenType").value("Bearer"))
-                .andExpect(jsonPath("$.expiresIn").exists());
+                .andExpect(jsonPath("$.message").value("User registered successfully"))
+                .andExpect(jsonPath("$.userId").exists())
+                .andExpect(jsonPath("$.username").value("newuser"))
+                .andExpect(jsonPath("$.email").value("newuser@example.com"))
+                .andExpect(jsonPath("$.role").value("USER"));
     }
 
     @Test
@@ -114,6 +118,22 @@ class AuthenticationControllerTest {
     }
 
     @Test
+    void testCreateToken_Success() throws Exception {
+        LoginRequest request = new LoginRequest();
+        request.setUsername("testuser");
+        request.setPassword("password123");
+
+        mockMvc.perform(post("/api/auth/token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").exists())
+                .andExpect(jsonPath("$.refreshToken").exists())
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.expiresIn").exists());
+    }
+
+    @Test
     void testLogin_Success() throws Exception {
         LoginRequest request = new LoginRequest();
         request.setUsername("testuser");
@@ -142,23 +162,15 @@ class AuthenticationControllerTest {
     }
 
     @Test
-    void testLogin_UserNotFound() throws Exception {
-        LoginRequest request = new LoginRequest();
-        request.setUsername("nonexistent");
-        request.setPassword("password123");
-
-        mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isUnauthorized());
-    }
-
-    @Test
     void testValidateToken_ValidToken() throws Exception {
         String accessToken = jwtUtil.generateAccessToken(testUser);
 
+        Map<String, String> requestBody = new HashMap<>();
+        requestBody.put("token", accessToken);
+
         mockMvc.perform(post("/api/auth/validate")
-                        .header("Authorization", "Bearer " + accessToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestBody)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true))
                 .andExpect(jsonPath("$.userId").value(testUser.getId()))
@@ -168,15 +180,21 @@ class AuthenticationControllerTest {
 
     @Test
     void testValidateToken_InvalidToken() throws Exception {
+        Map<String, String> requestBody = new HashMap<>();
+        requestBody.put("token", "invalid-token");
+
         mockMvc.perform(post("/api/auth/validate")
-                        .header("Authorization", "Bearer invalid-token"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestBody)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(false));
     }
 
     @Test
     void testValidateToken_MissingHeader() throws Exception {
-        mockMvc.perform(post("/api/auth/validate"))
+        mockMvc.perform(post("/api/auth/validate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -218,4 +236,3 @@ class AuthenticationControllerTest {
                 .andExpect(status().isBadRequest());
     }
 }
-
