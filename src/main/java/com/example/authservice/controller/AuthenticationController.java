@@ -23,7 +23,6 @@ public class AuthenticationController {
     private final TokenService tokenService;
     private final UserRepository userRepository;
 
-    // Отдельный эндпоинт для создания токена (авторизация)
     @PostMapping("/token")
     public ResponseEntity<TokenResponse> createToken(@Valid @RequestBody LoginRequest request) {
         TokenResponse response = authenticationService.createToken(request);
@@ -42,7 +41,6 @@ public class AuthenticationController {
         ));
     }
 
-    // Для обратной совместимости оставляем login, но он теперь делегирует createToken
     @PostMapping("/login")
     public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
         return createToken(request);
@@ -64,7 +62,6 @@ public class AuthenticationController {
         return ResponseEntity.ok(response);
     }
 
-    // Endpoint для отката регистрации (используется API Gateway)
     @DeleteMapping("/internal/users/{userId}")
     public ResponseEntity<?> deleteUserById(@PathVariable Long userId) {
         try {
@@ -85,7 +82,6 @@ public class AuthenticationController {
         }
     }
 
-    // Существующий endpoint для отката по username (оставляем для обратной совместимости)
     @DeleteMapping("/rollback/{username}")
     public ResponseEntity<?> rollbackRegistration(@PathVariable String username) {
         try {
