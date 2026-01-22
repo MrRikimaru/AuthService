@@ -74,16 +74,13 @@ class AuthenticationServiceTest {
         when(userRepository.existsByEmail(anyString())).thenReturn(false);
         when(passwordEncoder.encode(anyString())).thenReturn("encodedPassword");
         when(userRepository.save(any(User.class))).thenReturn(testUser);
-        when(jwtUtil.generateAccessToken(any(User.class))).thenReturn("accessToken");
-        when(jwtUtil.generateRefreshToken(any(User.class))).thenReturn("refreshToken");
-        when(jwtUtil.extractExpiration(anyString())).thenReturn(new java.util.Date(System.currentTimeMillis() + 3600000));
 
-        TokenResponse response = authenticationService.register(registerRequest);
+        User savedUser = authenticationService.register(registerRequest);
 
-        assertNotNull(response);
-        assertEquals("accessToken", response.getAccessToken());
-        assertEquals("refreshToken", response.getRefreshToken());
-        assertEquals("Bearer", response.getTokenType());
+        assertNotNull(savedUser);
+        assertEquals(testUser.getId(), savedUser.getId());
+        assertEquals(testUser.getUsername(), savedUser.getUsername());
+        assertEquals(testUser.getEmail(), savedUser.getEmail());
         verify(userRepository, times(1)).save(any(User.class));
     }
 
@@ -111,7 +108,7 @@ class AuthenticationServiceTest {
     }
 
     @Test
-    void testLogin_Success() {
+    void testCreateToken_Success() {
         Authentication authentication = mock(Authentication.class);
         when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
                 .thenReturn(authentication);
@@ -120,25 +117,27 @@ class AuthenticationServiceTest {
         when(jwtUtil.generateRefreshToken(any(User.class))).thenReturn("refreshToken");
         when(jwtUtil.extractExpiration(anyString())).thenReturn(new java.util.Date(System.currentTimeMillis() + 3600000));
 
-        TokenResponse response = authenticationService.login(loginRequest);
+        TokenResponse response = authenticationService.createToken(loginRequest);
 
         assertNotNull(response);
         assertEquals("accessToken", response.getAccessToken());
         assertEquals("refreshToken", response.getRefreshToken());
+        assertEquals("Bearer", response.getTokenType());
+        assertNotNull(response.getExpiresIn());
     }
 
     @Test
-    void testLogin_InvalidCredentials() {
+    void testCreateToken_InvalidCredentials() {
         when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
                 .thenThrow(new BadCredentialsException("Invalid credentials"));
 
         assertThrows(BadCredentialsException.class, () -> {
-            authenticationService.login(loginRequest);
+            authenticationService.createToken(loginRequest);
         });
     }
 
     @Test
-    void testLogin_UserDeactivated() {
+    void testCreateToken_UserDeactivated() {
         testUser.setActive(false);
         Authentication authentication = mock(Authentication.class);
         when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
@@ -146,101 +145,7 @@ class AuthenticationServiceTest {
         when(userRepository.findByUsername(anyString())).thenReturn(Optional.of(testUser));
 
         assertThrows(BadCredentialsException.class, () -> {
-            authenticationService.login(loginRequest);
-        });
-    }
-
-    @Test
-    void testValidateToken_ValidToken() {
-        String token = "validToken";
-        when(jwtUtil.validateToken(token)).thenReturn(true);
-        when(jwtUtil.extractUserId(token)).thenReturn(1L);
-        when(jwtUtil.extractUsername(token)).thenReturn("testuser");
-        when(jwtUtil.extractRole(token)).thenReturn("USER");
-
-        TokenValidationResponse response = authenticationService.validateToken(token);
-
-        assertNotNull(response);
-        assertTrue(response.getValid());
-        assertEquals(1L, response.getUserId());
-        assertEquals("testuser", response.getUsername());
-        assertEquals("USER", response.getRole());
-    }
-
-    @Test
-    void testValidateToken_InvalidToken() {
-        String token = "invalidToken";
-        when(jwtUtil.validateToken(token)).thenReturn(false);
-
-        TokenValidationResponse response = authenticationService.validateToken(token);
-
-        assertNotNull(response);
-        assertFalse(response.getValid());
-    }
-
-    @Test
-    void testRefreshToken_Success() {
-        String refreshToken = "refreshToken";
-        RefreshTokenRequest request = new RefreshTokenRequest();
-        request.setRefreshToken(refreshToken);
-
-        when(jwtUtil.validateToken(refreshToken)).thenReturn(true);
-        when(jwtUtil.isRefreshToken(refreshToken)).thenReturn(true);
-        when(jwtUtil.extractUsername(refreshToken)).thenReturn("testuser");
-        when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(testUser));
-        when(jwtUtil.generateAccessToken(any(User.class))).thenReturn("newAccessToken");
-        when(jwtUtil.generateRefreshToken(any(User.class))).thenReturn("newRefreshToken");
-        when(jwtUtil.extractExpiration(anyString())).thenReturn(new java.util.Date(System.currentTimeMillis() + 3600000));
-
-        TokenResponse response = authenticationService.refreshToken(request);
-
-        assertNotNull(response);
-        assertEquals("newAccessToken", response.getAccessToken());
-        assertEquals("newRefreshToken", response.getRefreshToken());
-    }
-
-    @Test
-    void testRefreshToken_InvalidToken() {
-        String refreshToken = "invalidToken";
-        RefreshTokenRequest request = new RefreshTokenRequest();
-        request.setRefreshToken(refreshToken);
-
-        when(jwtUtil.validateToken(refreshToken)).thenReturn(false);
-
-        assertThrows(IllegalArgumentException.class, () -> {
-            authenticationService.refreshToken(request);
-        });
-    }
-
-    @Test
-    void testRefreshToken_NotRefreshToken() {
-        String accessToken = "accessToken";
-        RefreshTokenRequest request = new RefreshTokenRequest();
-        request.setRefreshToken(accessToken);
-
-        when(jwtUtil.validateToken(accessToken)).thenReturn(true);
-        when(jwtUtil.isRefreshToken(accessToken)).thenReturn(false);
-
-        assertThrows(IllegalArgumentException.class, () -> {
-            authenticationService.refreshToken(request);
-        });
-    }
-
-    @Test
-    void testRefreshToken_UserDeactivated() {
-        testUser.setActive(false);
-        String refreshToken = "refreshToken";
-        RefreshTokenRequest request = new RefreshTokenRequest();
-        request.setRefreshToken(refreshToken);
-
-        when(jwtUtil.validateToken(refreshToken)).thenReturn(true);
-        when(jwtUtil.isRefreshToken(refreshToken)).thenReturn(true);
-        when(jwtUtil.extractUsername(refreshToken)).thenReturn("testuser");
-        when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(testUser));
-
-        assertThrows(BadCredentialsException.class, () -> {
-            authenticationService.refreshToken(request);
+            authenticationService.createToken(loginRequest);
         });
     }
 }
-

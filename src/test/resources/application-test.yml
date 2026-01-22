@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: AuthService
+
+  datasource:
+    url: jdbc:h2:mem:${TEST_AUTH_DB_NAME}
+    driver-class-name: org.h2.Driver
+    username: ${TEST_AUTH_DB_USERNAME}
+    password: ${TEST_AUTH_DB_PASSWORD}
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+        format_sql: false
+
+  security:
+    user:
+      name: test
+      password: test
+
+server:
+  port: 0
+
+jwt:
+  secret: ${TEST_JWT_SECRET}
+  expiration: 3600000
+  refresh:
+    expiration: 86400000

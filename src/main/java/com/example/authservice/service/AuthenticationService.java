@@ -1,6 +1,8 @@
 package com.example.authservice.service;
 
-import com.example.authservice.dto.*;
+import com.example.authservice.dto.LoginRequest;
+import com.example.authservice.dto.RegisterRequest;
+import com.example.authservice.dto.TokenResponse;
 import com.example.authservice.model.entity.User;
 import com.example.authservice.model.enums.Role;
 import com.example.authservice.repository.UserRepository;
@@ -24,7 +26,7 @@ public class AuthenticationService {
     private final JwtUtil jwtUtil;
 
     @Transactional
-    public TokenResponse register(RegisterRequest request) {
+    public User register(RegisterRequest request) {
         // Check if username or email already exists
         if (userRepository.existsByUsername(request.getUsername())) {
             throw new IllegalArgumentException("Username already exists");
@@ -42,21 +44,10 @@ public class AuthenticationService {
                 .active(true)
                 .build();
 
-        user = userRepository.save(user);
-
-        // Generate tokens
-        String accessToken = jwtUtil.generateAccessToken(user);
-        String refreshToken = jwtUtil.generateRefreshToken(user);
-
-        return TokenResponse.builder()
-                .accessToken(accessToken)
-                .refreshToken(refreshToken)
-                .tokenType("Bearer")
-                .expiresIn(jwtUtil.extractExpiration(accessToken).getTime() - System.currentTimeMillis())
-                .build();
+        return userRepository.save(user);
     }
 
-    public TokenResponse login(LoginRequest request) {
+    public TokenResponse createToken(LoginRequest request) {
         try {
             // Authenticate user
             authenticationManager.authenticate(
@@ -88,78 +79,6 @@ public class AuthenticationService {
 
         } catch (org.springframework.security.core.AuthenticationException e) {
             throw new BadCredentialsException("Invalid username or password");
-        }
-    }
-
-    public TokenValidationResponse validateToken(String token) {
-        try {
-            if (!jwtUtil.validateToken(token)) {
-                return TokenValidationResponse.builder()
-                        .valid(false)
-                        .message("Token is invalid or expired")
-                        .build();
-            }
-
-            Long userId = jwtUtil.extractUserId(token);
-            String username = jwtUtil.extractUsername(token);
-            String role = jwtUtil.extractRole(token);
-
-            return TokenValidationResponse.builder()
-                    .valid(true)
-                    .userId(userId)
-                    .username(username)
-                    .role(role)
-                    .message("Token is valid")
-                    .build();
-
-        } catch (Exception e) {
-            return TokenValidationResponse.builder()
-                    .valid(false)
-                    .message("Token validation failed: " + e.getMessage())
-                    .build();
-        }
-    }
-
-    public TokenResponse refreshToken(RefreshTokenRequest request) {
-        try {
-            String refreshToken = request.getRefreshToken();
-
-            // Validate refresh token
-            if (!jwtUtil.validateToken(refreshToken)) {
-                throw new IllegalArgumentException("Invalid or expired refresh token");
-            }
-
-            // Check if it's actually a refresh token
-            if (!jwtUtil.isRefreshToken(refreshToken)) {
-                throw new IllegalArgumentException("Token is not a refresh token");
-            }
-
-            // Extract user info from refresh token
-            String username = jwtUtil.extractUsername(refreshToken);
-            User user = userRepository.findByUsername(username)
-                    .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
-
-            // Check if user is still active
-            if (!user.isEnabled()) {
-                throw new BadCredentialsException("User account is deactivated");
-            }
-
-            // Generate new tokens
-            String newAccessToken = jwtUtil.generateAccessToken(user);
-            String newRefreshToken = jwtUtil.generateRefreshToken(user);
-
-            return TokenResponse.builder()
-                    .accessToken(newAccessToken)
-                    .refreshToken(newRefreshToken)
-                    .tokenType("Bearer")
-                    .expiresIn(jwtUtil.extractExpiration(newAccessToken).getTime() - System.currentTimeMillis())
-                    .build();
-
-        } catch (BadCredentialsException e) {
-            // Re-throw BadCredentialsException without wrapping
-            throw e;
-        } catch (Exception e) {
-            throw new IllegalArgumentException("Failed to refresh token: " + e.getMessage());
         }
     }
 }

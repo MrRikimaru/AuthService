@@ -4,6 +4,7 @@ import com.example.authservice.dto.*;
 import com.example.authservice.model.entity.User;
 import com.example.authservice.repository.UserRepository;
 import com.example.authservice.service.AuthenticationService;
+import com.example.authservice.service.TokenService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -19,18 +20,30 @@ import java.util.Optional;
 public class AuthenticationController {
 
     private final AuthenticationService authenticationService;
+    private final TokenService tokenService;
     private final UserRepository userRepository;
 
+    @PostMapping("/token")
+    public ResponseEntity<TokenResponse> createToken(@Valid @RequestBody LoginRequest request) {
+        TokenResponse response = authenticationService.createToken(request);
+        return ResponseEntity.ok(response);
+    }
+
     @PostMapping("/register")
-    public ResponseEntity<TokenResponse> register(@Valid @RequestBody RegisterRequest request) {
-        TokenResponse response = authenticationService.register(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    public ResponseEntity<Map<String, Object>> register(@Valid @RequestBody RegisterRequest request) {
+        User user = authenticationService.register(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
+                "message", "User registered successfully",
+                "userId", user.getId(),
+                "username", user.getUsername(),
+                "email", user.getEmail(),
+                "role", user.getRole().name()
+        ));
     }
 
     @PostMapping("/login")
     public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
-        TokenResponse response = authenticationService.login(request);
-        return ResponseEntity.ok(response);
+        return createToken(request);
     }
 
     @PostMapping("/validate")
@@ -39,17 +52,16 @@ public class AuthenticationController {
         if (token == null) {
             throw new IllegalArgumentException("Token is required");
         }
-        TokenValidationResponse response = authenticationService.validateToken(token);
+        TokenValidationResponse response = tokenService.validateToken(token);
         return ResponseEntity.ok(response);
     }
 
     @PostMapping("/refresh")
     public ResponseEntity<TokenResponse> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
-        TokenResponse response = authenticationService.refreshToken(request);
+        TokenResponse response = tokenService.refreshToken(request);
         return ResponseEntity.ok(response);
     }
 
-    // Endpoint для отката регистрации (используется API Gateway)
     @DeleteMapping("/internal/users/{userId}")
     public ResponseEntity<?> deleteUserById(@PathVariable Long userId) {
         try {
@@ -70,7 +82,6 @@ public class AuthenticationController {
         }
     }
 
-    // Существующий endpoint для отката по username (оставляем для обратной совместимости)
     @DeleteMapping("/rollback/{username}")
     public ResponseEntity<?> rollbackRegistration(@PathVariable String username) {
         try {

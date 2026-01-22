@@ -1,40 +1,52 @@
 services:
-  postgres:
+  auth-postgres:
     image: postgres:15-alpine
-    container_name: authservice-postgres
+    container_name: auth-postgres
     environment:
-      POSTGRES_DB: authservice
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ${DC_POSTGRES_DB}
+      POSTGRES_USER: ${DC_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${DC_POSTGRES_PASSWORD}
     ports:
       - "5432:5432"
+    env_file:
+      - .env
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - auth_postgres_data:/var/lib/postgresql/data
+    networks:
+      - microservices-network
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-  authservice:
+  auth-service:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: authservice-app
+    container_name: auth-service
+    env_file:
+      - .env
     ports:
-      - "8080:8080"
+      - "8081:8081"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/authservice
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
-      JWT_SECRET: d324eb0cef3ffa41078eb3f91fa3632ed324eb0cef3ffa41078eb3f91fa3632e
+      SPRING_DATASOURCE_URL: ${DC_DATASOURCE_URL}
+      SPRING_DATASOURCE_USERNAME: ${DC_DATASOURCE_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${DC_DATASOURCE_PASSWORD}
+      JWT_SECRET: ${DC_JWT_SECRET}
       JWT_EXPIRATION: 3600000
       JWT_REFRESH_EXPIRATION: 86400000
     depends_on:
-      postgres:
+      auth-postgres:
         condition: service_healthy
+    networks:
+      - microservices-network
     restart: unless-stopped
 
 volumes:
-  postgres_data:
+  auth_postgres_data:
 
+networks:
+  microservices-network:
+    external: true
+    name: microservices-network

@@ -17,6 +17,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -63,7 +66,7 @@ class GlobalExceptionHandlerTest {
         request.setUsername("testuser");
         request.setEmail("test@example.com");
         request.setPassword("password123");
-        
+
         // Create user first
         User existingUser = User.builder()
                 .username("testuser")
@@ -101,9 +104,73 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void testInvalidAuthorizationHeader() throws Exception {
+        Map<String, String> requestBody = new HashMap<>();
+
         mockMvc.perform(post("/api/auth/validate")
-                        .header("Authorization", "Invalid"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestBody)))
                 .andExpect(status().isBadRequest());
     }
-}
 
+    @Test
+    void testExpiredJwtException() throws Exception {
+        Map<String, String> requestBody = new HashMap<>();
+        requestBody.put("token", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0dXNlciIsImV4cCI6MTUxNjIzOTAyMn0.invalid-expired-token");
+
+        mockMvc.perform(post("/api/auth/validate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestBody)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(false))
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void testJwtExceptionHandling() throws Exception {
+        Map<String, String> refreshRequest = new HashMap<>();
+        refreshRequest.put("refreshToken", "invalid.jwt.token");
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(refreshRequest)))
+                .andExpect(status().isBadRequest());
+
+        Map<String, String> refreshRequest2 = new HashMap<>();
+        refreshRequest2.put("refreshToken", "not-a-jwt-token");
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(refreshRequest2)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void testMalformedJwtToken() throws Exception {
+        String malformedToken = "malformed.jwt.token";
+
+        Map<String, String> requestBody = new HashMap<>();
+        requestBody.put("token", malformedToken);
+
+        mockMvc.perform(post("/api/auth/validate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestBody)))
+                .andExpect(status().isOk()) // validate endpoint возвращает 200
+                .andExpect(jsonPath("$.valid").value(false));
+    }
+
+    @Test
+    void testJwtSignatureException() throws Exception {
+        String tokenWithWrongSignature = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
+                "eyJzdWIiOiJ0ZXN0dXNlciIsImlhdCI6MTUxNjIzOTAyMiwiZXhwIjoxNTE2MjM5MDIyfQ." +
+                "wrong-signature-here";
+
+        Map<String, String> requestBody = new HashMap<>();
+        requestBody.put("token", tokenWithWrongSignature);
+
+        mockMvc.perform(post("/api/auth/validate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestBody)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(false));
+    }
+}
