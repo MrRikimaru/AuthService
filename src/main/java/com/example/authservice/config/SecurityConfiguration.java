@@ -33,31 +33,15 @@ public class SecurityConfiguration {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
-                        // Public endpoints (authentication)
                         .requestMatchers("/api/auth/**").permitAll()
-                        
-                        // Admin-only endpoints
+                        .requestMatchers("/actuator/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        
-                        // Items management - Admin only
                         .requestMatchers("/api/items/**").hasRole("ADMIN")
-                        
-                        // User management - Admin only
                         .requestMatchers("/api/users/**").hasRole("ADMIN")
-                        
-                        // Orders - Admin can view all, users can view their own (will be handled in controller)
                         .requestMatchers("/api/orders/**").authenticated()
-                        
-                        // Cards - Admin can view all, users can view their own (will be handled in controller)
                         .requestMatchers("/api/cards/**").authenticated()
-                        
-                        // Payments - Admin can view all, users can view their own (will be handled in controller)
                         .requestMatchers("/api/payments/**").authenticated()
-                        
-                        // User profile - authenticated users can access their own
                         .requestMatchers("/api/profile/**").authenticated()
-                        
-                        // All other requests require authentication
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session
